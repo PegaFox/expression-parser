@@ -9,7 +9,7 @@
 
 struct Operator
 {
-  enum Type
+  /*enum Type
   {
     Constant,
     Identifier,
@@ -18,7 +18,8 @@ struct Operator
     Multiply,
     Divide,
     None
-  } type = None;
+  } type = None;*/
+  uint16_t type = -1;
 
   struct StaticData
   {
@@ -29,8 +30,6 @@ struct Operator
     bool leftPriority = false;
   };
   
-  static const StaticData operatorData[Type::None];
-
   std::string_view token;
   uint8_t leftIndex = -1;
   uint8_t rightIndex = -1;
@@ -39,7 +38,7 @@ struct Operator
 
   bool operator!=(const Operator& rhs) const;
 
-  static Type parseType(const std::string& token);
+  static uint16_t parseType(const StaticData* types, uint16_t typeCount, const std::string& token);
 
   #ifdef NO_EXPRESSION_PARSER_PARSE_EXPRESSION_IMPLEMENTATION
 
@@ -49,11 +48,11 @@ struct Operator
   #else
 
   template <typename InputIterator>
-  static std::vector<Operator> parseExpression(InputIterator begin, InputIterator end)
+  static std::vector<Operator> parseExpression(const StaticData* types, uint16_t typeCount, InputIterator expressionBegin, InputIterator expressionEnd)
   {
     std::vector<Operator> storage;
 
-    for (InputIterator str = begin; str != end; str++)
+    for (InputIterator str = expressionBegin; str != expressionEnd; str++)
     {
       storage.push_back(Operator{parseType(*str), *str, uint8_t(-1), uint8_t(-1)});
     }
@@ -65,14 +64,14 @@ struct Operator
       changed = false;
       for (uint8_t o = 0; o < storage.size(); o++)
       {
-        if (isComplete(storage[o]) && (operatorData[storage[o].type].hasChildren || (storage[o].leftIndex == uint8_t(-1) && storage[o].rightIndex == uint8_t(-1))))
+        if (isComplete(types, storage[o]) && (types[storage[o].type].hasChildren || (storage[o].leftIndex == uint8_t(-1) && storage[o].rightIndex == uint8_t(-1))))
         {
-          uint8_t leftParentIndex = findLastParent(storage, o);
-          uint8_t rightParentIndex = findNextParent(storage, o);
+          uint8_t leftParentIndex = findLastParent(types, storage, o);
+          uint8_t rightParentIndex = findNextParent(types, storage, o);
 
-          bool leftAssociative = (leftParentIndex != uint8_t(-1) && operatorData[storage[leftParentIndex].type].leftPriority) || (rightParentIndex != uint8_t(-1) && operatorData[storage[rightParentIndex].type].leftPriority);
-          uint8_t leftPriority = leftParentIndex != uint8_t(-1) ? operatorData[storage[leftParentIndex].type].priority : 0;
-          uint8_t rightPriority = rightParentIndex != uint8_t(-1) ? operatorData[storage[rightParentIndex].type].priority : 0;
+          bool leftAssociative = (leftParentIndex != uint8_t(-1) && types[storage[leftParentIndex].type].leftPriority) || (rightParentIndex != uint8_t(-1) && types[storage[rightParentIndex].type].leftPriority);
+          uint8_t leftPriority = leftParentIndex != uint8_t(-1) ? types[storage[leftParentIndex].type].priority : 0;
+          uint8_t rightPriority = rightParentIndex != uint8_t(-1) ? types[storage[rightParentIndex].type].priority : 0;
 
           if (leftPriority == 0 && rightPriority == 0)
           {
@@ -89,7 +88,7 @@ struct Operator
           {
             storage[leftParentIndex].rightIndex = o;
 
-            if (!operatorData[storage[o].type].hasChildren)
+            if (!types[storage[o].type].hasChildren)
             {
               storage[o].leftIndex = 0;
             }
@@ -104,7 +103,7 @@ struct Operator
           {
             storage[rightParentIndex].leftIndex = o;
 
-            if (!operatorData[storage[o].type].hasChildren)
+            if (!types[storage[o].type].hasChildren)
             {
               storage[o].rightIndex = 0;
             }
@@ -124,7 +123,7 @@ struct Operator
     storage.erase(storage.begin() + rootIndex+1);
     for (uint8_t o = 0; o < storage.size(); o++)
     {
-      if (operatorData[storage[o].type].hasChildren)
+      if (types[storage[o].type].hasChildren)
       {
         if (storage[o].leftIndex == rootIndex)
         {
@@ -151,11 +150,11 @@ struct Operator
 
 private:
   // Returns one if there are no child nodes that need to be filled in
-  static bool isComplete(Operator op);
+  static bool isComplete(const StaticData* types, Operator op);
 
-  static uint8_t findNextParent(const std::vector<Operator>& storage, uint8_t childIndex);
+  static uint8_t findNextParent(const StaticData* types, const std::vector<Operator>& storage, uint8_t childIndex);
 
-  static uint8_t findLastParent(const std::vector<Operator>& storage, uint8_t childIndex);
+  static uint8_t findLastParent(const StaticData* types, const std::vector<Operator>& storage, uint8_t childIndex);
 };
 
 #endif // PEGAFOX_EXPRESSION_PARSER_EXPRESSION_HPP
