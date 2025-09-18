@@ -54,7 +54,7 @@ struct Operator
 
     for (InputIterator str = expressionBegin; str != expressionEnd; str++)
     {
-      storage.push_back(Operator{parseType(*str), *str, uint8_t(-1), uint8_t(-1)});
+      storage.push_back(Operator{parseType(types, typeCount, *str), *str, uint8_t(-1), uint8_t(-1)});
     }
 
     uint8_t rootIndex = 0;
